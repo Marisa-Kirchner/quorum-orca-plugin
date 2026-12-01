@@ -6,61 +6,92 @@ use Libraries.Containers.Integer32BitArray
 use Libraries.System.File
 
 class Slicer
-		Array<File> settingsFiles
-		Array<File> filamentFiles
+		text settingsFiles = ""
+		text filamentFiles = ""
 
 		action AddSettingsFile(File file)
-			settingsFiles:Add(file)
+			if file = undefined or file:Exists() = false
+				alert("Error: AddSettingsFile does not exist.")
+			end
+
+			if settingsFiles not= ""
+				settingsFiles = settingsFiles + ";"
+			end
+
+			settingsFiles = settingsFiles + file:GetAbsolutePath()
 		end
 
 		action AddFilamentFile(File file)
-			filamentFiles:Add(file)
-		end
-
-		action ClearSettings
-			settingsFiles:Empty()
-			filamentFiles:Empty()
-		end
-
-
-    system action Slice(Number32BitArray vertices, Integer32BitArray indices, File outputFolder) returns File
-			if outputFolder = undefined
-				// alert
+			if file = undefined or file:Exists() = false
+				alert("Error: AddFilamentFile does not exist.")
 			end
+
+			if filamentFiles not= ""
+				filamentFiles = filamentFiles + ";"
+			end
+
+			filamentFiles = filamentFiles + file:GetAbsolutePath()
+		end
+
+		action AddSetting(text key, text value)
+			ApplySetting(key, value)
+		end
+
+		action AddSetting(text key, number value)
+			ApplySetting(key, "" + value)
+		end
+
+		action AddSetting(text key, integer value)
+			ApplySetting(key, "" + value)
+		end
+
+		action AddSetting(text key, boolean value)
+			if value = true
+				ApplySetting(key, "1")
+			else
+				ApplySetting(key, "0")
+			end
+		end
+
+		private action ApplySetting(text key, text value)
+			text result = SetSettingJava(key, value)
+			if result not= ""
+				alert("Error: AddSetting " + result)
+			end
+		end
+
+		action Slice(Number32BitArray vertices, Integer32BitArray indices, File outputFolder, text fileName) returns File
+			if outputFolder = undefined
+				alert("Error: Output folder must be given.")
+			end
+
 			// if given, but doesn't exist: create it
 			if outputFolder:Exists() = false
 				outputFolder:CreateDirectories()
 			end
 			
 			if vertices = undefined
-				// alert
+				alert("Error: No vertices found.")
 			end
 			if vertices:GetSize() = 0 or vertices:GetSize() mod 3 not= 0
-				// alert
+				alert("Error: Number of vertices must be a multiple of 3.")
 			end
-
-			Number32BitArray newVertices
-			newVertices:SetSize(vertices:GetSize())
-			AppendVertices(vertices, newVertices, 0)
 
 			Integer32BitArray newIndices = indices
 			if newIndices = undefined or newIndices:GetSize() = 0
 				newIndices = AddIndices(vertices:GetSize() / 3)
 			end
+
 			if newIndices:GetSize() = 0 or newIndices:GetSize() mod 3 not= 0
-				// alert
+				alert("Error: Number of indices must be a multiple of 3.")
 			end
 
-			text gcodePath = SliceJava(newVertices, newIndices, settingsFiles, filamentFiles, outputFolder)
+			text gcodePath = SliceJava(vertices, newIndices, settingsFiles, filamentFiles, outputFolder:GetAbsolutePath(), fileName)
 
 			File gcodeFile
 			gcodeFile:SetAbsolutePath(gcodePath)
 			return gcodeFile
 		end // Slice function
-
-		private action AppendVertices(Number32BitArray original, Number32BitArray new)
-			//
-		end
 
 		action AddIndices(integer count) returns Integer32BitArray
 			Integer32BitArray arr
@@ -73,6 +104,9 @@ class Slicer
 			return arr
 		end
 
-	private system action SliceJava(Number32BitArray vertices, Integer32BitArray indices, text settings, text filaments, text outputFolder) returns text
+		private system action SliceJava(Number32BitArray vertices, Integer32BitArray indices, text settings, text filaments, text outputFolder, text gcode) returns text
+		private system action SetSettingJava(text key, text value) returns text
+		system action GetSetting(text key) returns text
+		system action ClearSetting(text key)
 
-end		// Slicer class
+end	// Slicer class
